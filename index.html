@@ -317,9 +317,13 @@
     statusEl.appendChild(txt);
     if (openUrl) {
       const a = document.createElement('a');
-      a.href = openUrl;
+      a.href = '#';
       a.textContent = 'اضغط هنا لو الصفحة مفتحتش تلقائياً';
       a.style.cssText = 'display:inline-block;margin-top:6px;color:var(--sd-sage);text-decoration:underline;font-weight:800;';
+      a.onclick = function(ev) {
+        ev.preventDefault();
+        openInsideApp(openUrl);
+      };
       statusEl.appendChild(a);
     }
     statusEl.style.display = 'block';
@@ -351,6 +355,13 @@
   }
 
   function openInsideApp(url) {
+    showStatus('جاري فتح الصفحة جوه التطبيق...', 'ok', url);
+    if (window.EcuNative && typeof window.EcuNative.openUrl === 'function') {
+      try {
+        window.EcuNative.openUrl(url);
+        return;
+      } catch (e) {}
+    }
     window.location.assign(url);
   }
 
@@ -385,8 +396,7 @@
     document.getElementById('manualUrl').value = text;
     if (isAllowedUrl(text)) {
       saveHistory(text, true);
-      showStatus('رابط موثوق — جاري الفتح جوه التطبيق...', 'ok', text);
-      setTimeout(() => { openInsideApp(text); }, 180);
+      openInsideApp(text);
     } else {
       saveHistory(text, false);
       showStatus('الرابط ده مش تبع مواقع الجامعة المسموحة، فتم منعه: ' + text, 'err');
