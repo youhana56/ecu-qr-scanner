@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ECU QR Scanner</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    background: #FAF8F4;
+    color: #1E293B;
+    margin: 0;
+    padding: 16px;
+    max-width: 460px;
+    margin-inline: auto;
+  }
+  .header {
+    background: linear-gradient(135deg, #1E3A5F 0%, #0F766E 100%);
+    color: #fff;
+    padding: 16px;
+    border-radius: 16px;
+    margin-bottom: 14px;
+  }
+  .header h1 { margin: 0 0 4px 0; font-size: 18px; }
+  .header p { margin: 0; font-size: 12px; color: #CCFBF1; }
+  .card {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+  }
+  video {
+    width: 100%;
+    border-radius: 12px;
+    background: #0F172A;
+    aspect-ratio: 4/3;
+    object-fit: cover;
+    display: block;
+  }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  button, .btn-label {
+    border: none;
+    border-radius: 12px;
+    padding: 11px 12px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-primary { background: #0F766E; color: #fff; }
+  .btn-secondary { background: #F1F5F9; color: #1E293B; border: 1px solid #CBD5E1; }
+  .btn-danger { background: #FEE2E2; color: #991B1B; }
+  input[type="text"] {
+    width: 100%;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #CBD5E1;
+    font-size: 13px;
+    direction: ltr;
+    margin-bottom: 8px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin: 2px;
+    background: #CCFBF1;
+    color: #0F766E;
+    direction: ltr;
+  }
+  .status {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: none;
+  }
+  .hist-item {
+    padding: 8px 0;
+    border-bottom: 1px solid #F1F5F9;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .hist-item:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>📷 ECU QR Scanner</h1>
+    <p>مقفول على مواقع الجامعة والـ Forms فقط (بدون تشتيت)</p>
+  </div>
+
+  <div class="card">
+    <video id="camVideo" playsinline muted></video>
+    <div class="btn-row">
+      <button id="btnStartCam" type="button" class="btn-primary">📷 افتح الكاميرا</button>
+      <label class="btn-secondary" style="cursor:pointer;">
+        🖼️ صور الـ QR
+        <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none;">
+      </label>
+    </div>
+    <div id="scanStatus" class="status"></div>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:700;font-size:13px;margin-bottom:6px;">أو الصق الرابط مباشرة:</div>
+    <input type="text" id="manualUrl" placeholder="https://lms.ecu.edu.eg/...">
+    <button id="btnOpenManual" type="button" class="btn-primary" style="width:100%;">🚀 فتح الرابط (لو تبع الجامعة)</button>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:700;font-size:12px;margin-bottom:6px;">المواقع المسموح بفتحها فقط:</div>
+    <div style="direction:ltr;text-align:left;">
+      <span class="badge">lms.ecu.edu.eg</span>
+      <span class="badge">sis.ecu.edu.eg</span>
+      <span class="badge">forms.gle</span>
+      <span class="badge">docs.google.com/forms</span>
+      <span class="badge">forms.office.com</span>
+      <span class="badge">forms.microsoft.com</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:700;font-size:13px;">سجل الـ QR الأخير</span>
+      <button id="btnClearHist" type="button" class="btn-danger" style="padding:4px 10px;font-size:11px;">مسح</button>
+    </div>
+    <div id="historyBox" style="color:#64748B;font-size:12px;">مفيش روابط لسه.</div>
+  </div>
+
+<script>
+(function() {
+  const ALLOWED_HOSTS = [
+    'lms.ecu.edu.eg',
+    'sis.ecu.edu.eg',
+    'forms.gle',
+    'docs.google.com',
+    'forms.office.com',
+    'forms.microsoft.com'
+  ];
+
+  const video = document.getElementById('camVideo');
+  const statusEl = document.getElementById('scanStatus');
+  const histBox = document.getElementById('historyBox');
+  let stream = null;
+  let scanning = false;
+
+  function showStatus(msg, type) {
+    statusEl.textContent = msg;
+    statusEl.style.display = 'block';
+    if (type === 'ok') {
+      statusEl.style.background = '#DCFCE7';
+      statusEl.style.color = '#166534';
+    } else if (type === 'warn') {
+      statusEl.style.background = '#FEF3C7';
+      statusEl.style.color = '#92400E';
+    } else {
+      statusEl.style.background = '#FEE2E2';
+      statusEl.style.color = '#991B1B';
+    }
+  }
+
+  function isAllowedUrl(rawUrl) {
+    try {
+      const u = new URL(rawUrl.trim());
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+      const host = u.hostname.toLowerCase();
+      if (host === 'docs.google.com') {
+        return u.pathname.startsWith('/forms');
+      }
+      return ALLOWED_HOSTS.includes(host);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function saveHistory(url, allowed) {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem('ecu_qr_hist') || '[]'); } catch (e) {}
+    arr.unshift({ url, allowed, ts: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
+    arr = arr.slice(0, 15);
+    try { localStorage.setItem('ecu_qr_hist', JSON.stringify(arr)); } catch (e) {}
+    renderHistory();
+  }
+
+  function renderHistory() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem('ecu_qr_hist') || '[]'); } catch (e) {}
+    if (!arr.length) {
+      histBox.innerHTML = 'مفيش روابط لسه.';
+      return;
+    }
+    histBox.innerHTML = arr.map(it => `
+      <div class="hist-item">
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;flex:1;">${it.url}</div>
+        <span style="color:#64748B;">${it.ts}</span>
+        ${it.allowed ? `<button onclick="window.__openEcuUrl('${it.url.replace(/'/g, "\'")}')" class="btn-primary" style="padding:4px 8px;font-size:11px;">فتح</button>` : '<span style="color:#991B1B;font-weight:700;">محجوب</span>'}
+      </div>
+    `).join('');
+  }
+
+  function handleDecodedText(text) {
+    if (!text) return;
+    stopCam();
+    document.getElementById('manualUrl').value = text;
+    if (isAllowedUrl(text)) {
+      saveHistory(text, true);
+      showStatus('✅ رابط جامعة موثوق! جاري الفتح...', 'ok');
+      setTimeout(() => { window.location.href = text; }, 350);
+    } else {
+      saveHistory(text, false);
+      showStatus('⛔ الرابط ده مش تبع مواقع الجامعة المسموحة، فتم منعه لحماية تركيزك: ' + text, 'err');
+    }
+  }
+
+  window.__openEcuUrl = handleDecodedText;
+
+  function stopCam() {
+    scanning = false;
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+  }
+
+  async function startCam() {
+    if (!('BarcodeDetector' in window)) {
+      showStatus('⚠️ الكاميرا المباشرة غير مدعومة هنا — اضغط "صور الـ QR" لالتقاط صورة بالكاميرا.', 'warn');
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video.srcObject = stream;
+      await video.play();
+      scanning = true;
+      showStatus('📷 وجّه الكاميرا على الـ QR Code...', 'warn');
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const tick = async () => {
+        if (!scanning) return;
+        try {
+          const codes = await detector.detect(video);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            handleDecodedText(codes[0].rawValue);
+            return;
+          }
+        } catch (e) {}
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    } catch (err) {
+      showStatus('⚠️ تعذر فتح الكاميرا المباشرة — اضغط "صور الـ QR" بدلاً منها.', 'warn');
+    }
+  }
+
+  document.getElementById('btnStartCam').addEventListener('click', startCam);
+
+  document.getElementById('fileInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!('BarcodeDetector' in window)) {
+      showStatus('⚠️ جهازك لا يدعم قراءة الـ QR من الصورة داخل WebView.', 'err');
+      return;
+    }
+    try {
+      const bmp = await createImageBitmap(file);
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const codes = await detector.detect(bmp);
+      if (codes && codes.length > 0 && codes[0].rawValue) {
+        handleDecodedText(codes[0].rawValue);
+      } else {
+        showStatus('❌ ملقتش QR Code واضح في الصورة، جرب تقرب شوية.', 'err');
+      }
+    } catch (err) {
+      showStatus('❌ خطأ في قراءة الصورة: ' + err.message, 'err');
+    }
+  });
+
+  document.getElementById('btnOpenManual').addEventListener('click', () => {
+    const val = (document.getElementById('manualUrl').value || '').trim();
+    if (val) handleDecodedText(val);
+  });
+
+  document.getElementById('btnClearHist').addEventListener('click', () => {
+    localStorage.removeItem('ecu_qr_hist');
+    renderHistory();
+  });
+
+  renderHistory();
+})();
+</script>
+</body>
+</html>
