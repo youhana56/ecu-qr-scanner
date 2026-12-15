@@ -58,7 +58,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     padding: 12px 14px;
     background: var(--sd-surface);
     border: 1px solid var(--sd-border);
@@ -72,10 +72,15 @@
     background: var(--sd-ink); color: var(--sd-bg);
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .brand h1 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
-  .brand p { margin: 2px 0 0; font-size: 11.5px; color: var(--sd-muted); }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+  .brand p { margin: 2px 0 0; font-size: 11px; color: var(--sd-muted); }
+  .native-pill {
+    font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 999px;
+    background: var(--sd-amber-soft); color: var(--sd-amber);
+  }
+  .native-pill.on { background: var(--sd-sage-soft); color: var(--sd-sage); }
   .icon-btn {
-    width: 36px; height: 36px; border-radius: 10px;
+    width: 34px; height: 34px; border-radius: 10px;
     background: var(--sd-surface-2); border: 1px solid var(--sd-border);
     color: var(--sd-ink); display: inline-flex; align-items: center;
     justify-content: center; cursor: pointer; padding: 0;
@@ -123,26 +128,21 @@
   .btn:active { filter: brightness(0.92); }
   .btn-accent { background: var(--sd-accent); color: #fff; }
   .btn-sage { background: var(--sd-sage); color: #fff; }
-  .btn-gemini {
-    background: linear-gradient(135deg, #2563EB, #7C3AED);
-    color: #fff;
-  }
+  .btn-gemini { background: linear-gradient(135deg, #2563EB, #7C3AED); color: #fff; }
   .btn-ghost {
     background: var(--sd-surface-2); color: var(--sd-ink);
-    border: 1px solid var(--sd-border);
-    font-size: 12px;
-    padding: 10px 8px;
+    border: 1px solid var(--sd-border); font-size: 12px; padding: 10px 8px;
   }
   .btn-danger {
     background: var(--sd-danger-soft); color: var(--sd-danger); border: 1px solid transparent;
   }
-  input[type="text"] {
+  input[type="text"], textarea {
     width: 100%; padding: 10px 12px; border-radius: 10px;
     border: 1px solid var(--sd-border); background: var(--sd-bg); color: var(--sd-ink);
-    font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     direction: ltr; margin-bottom: 8px; outline: none;
   }
-  input[type="text"]:focus { border-color: var(--sd-accent); }
+  input[type="text"]:focus, textarea:focus { border-color: var(--sd-accent); }
   .badge {
     display: inline-block; font-size: 11px; font-weight: 600;
     padding: 3px 9px; border-radius: 999px; margin: 2px;
@@ -151,8 +151,9 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   .status {
-    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    margin-bottom: 12px; padding: 10px 12px; border-radius: 12px;
     font-size: 12.5px; font-weight: 600; display: none; word-break: break-word;
+    box-shadow: var(--sd-shadow);
   }
   .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .hist-item {
@@ -161,6 +162,17 @@
     gap: 8px; font-size: 12px;
   }
   .hist-item:last-child { border-bottom: none; }
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: rgba(20, 18, 16, 0.65); padding: 14px;
+    align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--sd-surface); border: 1px solid var(--sd-border);
+    border-radius: 18px; padding: 16px; width: 100%; max-width: 460px;
+    max-height: 90vh; overflow-y: auto; box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+  }
 </style>
 </head>
 <body>
@@ -178,12 +190,18 @@
         <p>مقفول على مواقع الجامعة والـ Forms و Gemini</p>
       </div>
     </div>
-    <button id="btnTheme" type="button" class="icon-btn" title="تغيير المظهر">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-      </svg>
-    </button>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span id="nativePill" class="native-pill">Web</span>
+      <button id="btnOpenJsonModal" type="button" class="btn btn-amber" style="padding:6px 10px;font-size:11px;background:var(--sd-amber-soft);color:var(--sd-amber);border:1px solid var(--sd-border);">✨ JSON</button>
+      <button id="btnTheme" type="button" class="icon-btn" title="تغيير المظهر">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
+    </div>
   </div>
+
+  <div id="scanStatus" class="status"></div>
 
   <div class="card">
     <div class="card-title">
@@ -205,6 +223,7 @@
       <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.office.com/">📄 forms.office.com</button>
       <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.microsoft.com/" style="grid-column:1 / -1;">🔷 forms.microsoft.com</button>
     </div>
+    <div id="customLinksBox" class="quick-grid" style="margin-top:8px;"></div>
   </div>
 
   <div class="card">
@@ -233,8 +252,6 @@
       <span>📁 رفع صورة QR من الملفات / المعرض</span>
       <input type="file" id="uploadFileInput" accept="image/*" style="display:none;">
     </label>
-
-    <div id="scanStatus" class="status"></div>
   </div>
 
   <div class="card">
@@ -254,7 +271,7 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       <span>المواقع المسموح بفتحها فقط</span>
     </div>
-    <div style="direction:ltr;text-align:left;">
+    <div id="badgesBox" style="direction:ltr;text-align:left;">
       <span class="badge">lms.ecu.edu.eg</span>
       <span class="badge">sis.ecu.edu.eg</span>
       <span class="badge">forms.gle</span>
@@ -277,9 +294,33 @@
     <div id="historyBox" style="color:var(--sd-muted);font-size:12px;">مفيش روابط لسه.</div>
   </div>
 
+  <!-- Gemini JSON & Live Code Modal (same workflow as Study & Rx Codex) -->
+  <div id="jsonModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div class="card-title" style="margin:0;">✨ Gemini JSON / Live Code Import</div>
+        <button id="btnCloseJsonModal" type="button" class="btn btn-ghost" style="padding:5px 10px;">إغلاق</button>
+      </div>
+      <p style="font-size:11.5px;color:var(--sd-muted);margin:0 0 8px;">الصق كود JSON من Gemini أو حمّل ملف JSON لإضافة أزرار أو روابط جامعة جديدة أوفلاين من غير إعادة بناء الـ APK.</p>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <label class="btn btn-sage" style="flex:1;padding:8px;font-size:12px;cursor:pointer;">
+          <span>📂 Load JSON File</span>
+          <input type="file" id="jsonFileInput" accept=".json,.txt,application/json,text/plain" style="display:none;">
+        </label>
+        <button id="btnClearJsonBox" type="button" class="btn btn-danger" style="padding:8px 12px;font-size:12px;">🗑️ Clear</button>
+      </div>
+      <textarea id="jsonImportBox" rows="6" placeholder='{"links":[{"title":"📝 Quiz Form","url":"https://forms.cloud.microsoft/..."}],"hosts":["example.ecu.edu.eg"]}'></textarea>
+      <div class="btn-row" style="margin-top:0;">
+        <button id="btnApplyJson" type="button" class="btn btn-accent">✅ حفظ وتطبيق JSON</button>
+        <button id="btnResetJson" type="button" class="btn btn-ghost">↺ مسح الإضافات</button>
+      </div>
+      <div id="jsonStatus" style="margin-top:8px;font-size:12px;font-weight:700;"></div>
+    </div>
+  </div>
+
 <script>
 (function() {
-  const ALLOWED_HOSTS = [
+  const DEFAULT_HOSTS = [
     'lms.ecu.edu.eg',
     'sis.ecu.edu.eg',
     'forms.gle',
@@ -290,6 +331,53 @@
     'gemini.google.com',
     'aistudio.google.com'
   ];
+
+  function getCustomConfig() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('ecu_qr_custom_cfg') || '{}');
+      return {
+        links: Array.isArray(raw.links) ? raw.links : [],
+        hosts: Array.isArray(raw.hosts) ? raw.hosts : []
+      };
+    } catch (e) {
+      return { links: [], hosts: [] };
+    }
+  }
+
+  function saveCustomConfig(cfg) {
+    try { localStorage.setItem('ecu_qr_custom_cfg', JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  function renderCustomConfig() {
+    const cfg = getCustomConfig();
+    const box = document.getElementById('customLinksBox');
+    if (!cfg.links.length) {
+      box.innerHTML = '';
+      box.style.display = 'none';
+    } else {
+      box.style.display = 'grid';
+      box.innerHTML = cfg.links.map(it =>
+        `<button type="button" class="btn btn-ghost custom-quick-btn" data-url="${String(it.url).replace(/"/g, '&quot;')}">${String(it.title || it.url)}</button>`
+      ).join('');
+      box.querySelectorAll('.custom-quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const u = btn.getAttribute('data-url');
+          if (u) openInsideApp(u);
+        });
+      });
+    }
+    const badgesBox = document.getElementById('badgesBox');
+    const allHosts = Array.from(new Set(DEFAULT_HOSTS.concat(cfg.hosts)));
+    badgesBox.innerHTML = allHosts.map(h => `<span class="badge">${h === 'docs.google.com' ? 'docs.google.com/forms' : h}</span>`).join('');
+  }
+
+  const pill = document.getElementById('nativePill');
+  if (window.EcuNative && typeof window.EcuNative.openUrl === 'function') {
+    pill.textContent = 'Native: ON';
+    pill.classList.add('on');
+  } else {
+    pill.textContent = 'Web Mode';
+  }
 
   if (localStorage.getItem('ecu_qr_dark') === '1') {
     document.documentElement.classList.add('dark-desk');
@@ -317,12 +405,14 @@
     statusEl.appendChild(txt);
     if (openUrl) {
       const a = document.createElement('a');
-      a.href = '#';
+      a.href = openUrl;
       a.textContent = 'اضغط هنا لو الصفحة مفتحتش تلقائياً';
       a.style.cssText = 'display:inline-block;margin-top:6px;color:var(--sd-sage);text-decoration:underline;font-weight:800;';
       a.onclick = function(ev) {
-        ev.preventDefault();
-        openInsideApp(openUrl);
+        if (window.EcuNative && typeof window.EcuNative.openUrl === 'function') {
+          ev.preventDefault();
+          window.EcuNative.openUrl(openUrl);
+        }
       };
       statusEl.appendChild(a);
     }
@@ -348,7 +438,9 @@
         return u.pathname.startsWith('/forms');
       }
       if (host.endsWith('.ecu.edu.eg')) return true;
-      return ALLOWED_HOSTS.includes(host);
+      const cfg = getCustomConfig();
+      const all = DEFAULT_HOSTS.concat(cfg.hosts.map(x => String(x).toLowerCase()));
+      return all.includes(host);
     } catch (e) {
       return false;
     }
@@ -559,6 +651,63 @@
     renderHistory();
   });
 
+  // Gemini JSON Modal handlers
+  const jsonModal = document.getElementById('jsonModal');
+  const jsonBox = document.getElementById('jsonImportBox');
+  const jsonStatus = document.getElementById('jsonStatus');
+
+  document.getElementById('btnOpenJsonModal').addEventListener('click', () => {
+    jsonBox.value = JSON.stringify(getCustomConfig(), null, 2);
+    jsonStatus.textContent = '';
+    jsonModal.classList.add('open');
+  });
+  document.getElementById('btnCloseJsonModal').addEventListener('click', () => {
+    jsonModal.classList.remove('open');
+  });
+  document.getElementById('btnClearJsonBox').addEventListener('click', () => {
+    jsonBox.value = '';
+    jsonStatus.textContent = '';
+  });
+  document.getElementById('jsonFileInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    jsonBox.value = await f.text();
+    e.target.value = '';
+  });
+  document.getElementById('btnApplyJson').addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse((jsonBox.value || '').trim());
+      const cur = getCustomConfig();
+      const newLinks = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.links) ? parsed.links : []);
+      const newHosts = Array.isArray(parsed.hosts) ? parsed.hosts : [];
+      newLinks.forEach(item => {
+        if (item && item.url) {
+          const idx = cur.links.findIndex(x => x.url === item.url);
+          if (idx >= 0) cur.links[idx] = item;
+          else cur.links.push({ title: item.title || item.url, url: item.url });
+        }
+      });
+      newHosts.forEach(h => {
+        if (h && !cur.hosts.includes(h)) cur.hosts.push(h);
+      });
+      saveCustomConfig(cur);
+      renderCustomConfig();
+      jsonStatus.style.color = 'var(--sd-sage)';
+      jsonStatus.textContent = '✅ تم الحفظ والتطبيق بنجاح!';
+    } catch (err) {
+      jsonStatus.style.color = 'var(--sd-danger)';
+      jsonStatus.textContent = '❌ خطأ في صيغة JSON: ' + err.message;
+    }
+  });
+  document.getElementById('btnResetJson').addEventListener('click', () => {
+    saveCustomConfig({ links: [], hosts: [] });
+    renderCustomConfig();
+    jsonBox.value = '{"links":[],"hosts":[]}';
+    jsonStatus.style.color = 'var(--sd-amber)';
+    jsonStatus.textContent = 'تم مسح الإضافات المخصصة.';
+  });
+
+  renderCustomConfig();
   renderHistory();
 })();
 </script>
