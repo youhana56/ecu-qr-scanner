@@ -1,0 +1,61 @@
+name: Build ECU QR Scanner APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Prepare www & Capacitor
+        run: |
+          mkdir -p www
+          cp index.html manifest.json icon-192.png icon-512.png www/
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "ECU QR" "com.ecu.qrscanner" --web-dir=www
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            cfg.server = {
+              allowNavigation: [
+                "lms.ecu.edu.eg",
+                "sis.ecu.edu.eg",
+                "forms.gle",
+                "docs.google.com",
+                "accounts.google.com",
+                "forms.office.com",
+                "forms.microsoft.com",
+                "login.microsoftonline.com"
+              ]
+            };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
+          '
+          npx cap add android
+          python3 -c '
+            p = "android/app/src/main/AndroidManifest.xml"
+            s = open(p).read()
+            if "android.permission.CAMERA" not in s:
+                s = s.replace("<application", "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <application", 1)
+                open(p, "w").write(s)
+          '
+          npx cap sync android
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ECU-QR-Scanner-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
