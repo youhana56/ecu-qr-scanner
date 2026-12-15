@@ -62,19 +62,53 @@ jobs:
 
               allowNavigation: [
 
-                "*.ecu.edu.eg", "lms.ecu.edu.eg", "sis.ecu.edu.eg",
+                "*.ecu.edu.eg",
 
-                "forms.gle", "docs.google.com", "accounts.google.com",
+                "lms.ecu.edu.eg",
 
-                "gemini.google.com", "aistudio.google.com",
+                "sis.ecu.edu.eg",
 
-                "*.google.com", "*.googleusercontent.com", "*.gstatic.com", "*.googleapis.com",
+                "forms.gle",
 
-                "*.office.com", "*.office.net", "*.microsoft.com", "*.cloud.microsoft",
+                "docs.google.com",
 
-                "forms.cloud.microsoft", "*.microsoftonline.com", "*.msauth.net",
+                "accounts.google.com",
 
-                "*.msftauth.net", "*.live.com", "*.sharepoint.com"
+                "gemini.google.com",
+
+                "aistudio.google.com",
+
+                "*.google.com",
+
+                "*.googleusercontent.com",
+
+                "*.gstatic.com",
+
+                "*.googleapis.com",
+
+                "*.office.com",
+
+                "*.office.net",
+
+                "*.microsoft.com",
+
+                "*.cloud.microsoft",
+
+                "forms.cloud.microsoft",
+
+                "*.microsoftonline.com",
+
+                "*.msauth.net",
+
+                "*.msftauth.net",
+
+                "*.live.com",
+
+                "*.sharepoint.com",
+
+                "*.azureedge.net",
+
+                "*.msecnd.net"
 
               ]
 
@@ -99,10 +133,6 @@ jobs:
             if "android.permission.READ_MEDIA_IMAGES" not in s:
 
                 s = s.replace("<application", "<uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <application", 1)
-
-            if "WebViewActivity" not in s:
-
-                s = s.replace("&lt;/application&gt;", "    <activity android:name=\".WebViewActivity\" android:exported=\"false\" android:theme=\"@style/Theme.AppCompat.Light.NoActionBar\" />\n    &lt;/application&gt;", 1)
 
             open(p, "w").write(s)
 
@@ -130,13 +160,13 @@ jobs:
 
           import android.Manifest;
 
-          import android.content.Intent;
-
           import android.content.pm.PackageManager;
 
           import android.os.Bundle;
 
-          import android.webkit.JavascriptInterface;
+          import android.webkit.CookieManager;
+
+          import android.webkit.WebSettings;
 
           import android.webkit.WebView;
 
@@ -149,30 +179,6 @@ jobs:
 
 
           public class MainActivity extends BridgeActivity {
-
-              public class EcuBridge {
-
-                  @JavascriptInterface
-
-                  public void openUrl(String url) {
-
-                      if (url == null || url.trim().isEmpty()) return;
-
-                      runOnUiThread(() -> {
-
-                          Intent intent = new Intent(MainActivity.this, WebViewActivity.class);
-
-                          intent.putExtra("url", url.trim());
-
-                          startActivity(intent);
-
-                      });
-
-                  }
-
-              }
-
-
 
               @Override
 
@@ -190,357 +196,31 @@ jobs:
 
                       WebView wv = this.bridge.getWebView();
 
-                      wv.addJavascriptInterface(new EcuBridge(), "EcuNative");
+                      WebSettings ws = wv.getSettings();
 
-                      final String localUrl = (this.bridge.getLocalUrl() != null && !this.bridge.getLocalUrl().isEmpty()) ? this.bridge.getLocalUrl() : "https://localhost/";
+                      ws.setJavaScriptEnabled(true);
 
-                      wv.post(() -> wv.loadUrl(localUrl));
+                      ws.setDomStorageEnabled(true);
+
+                      ws.setDatabaseEnabled(true);
+
+                      ws.setJavaScriptCanOpenWindowsAutomatically(true);
+
+                      String ua = ws.getUserAgentString();
+
+                      if (ua != null) {
+
+                          ws.setUserAgentString(ua.replace("; wv", ""));
+
+                      }
+
+                      CookieManager cm = CookieManager.getInstance();
+
+                      cm.setAcceptCookie(true);
+
+                      cm.setAcceptThirdPartyCookies(wv, true);
 
                   } catch (Exception ignored) {}
-
-              }
-
-          }
-
-          EOF
-
-          cat << 'EOF' > android/app/src/main/java/com/ecu/qrscanner/WebViewActivity.java
-
-          package com.ecu.qrscanner;
-
-
-
-          import android.graphics.Color;
-
-          import android.net.Uri;
-
-          import android.net.http.SslError;
-
-          import android.os.Bundle;
-
-          import android.view.Gravity;
-
-          import android.view.View;
-
-          import android.webkit.CookieManager;
-
-          import android.webkit.SslErrorHandler;
-
-          import android.webkit.WebChromeClient;
-
-          import android.webkit.WebResourceRequest;
-
-          import android.webkit.WebSettings;
-
-          import android.webkit.WebView;
-
-          import android.webkit.WebViewClient;
-
-          import android.widget.Button;
-
-          import android.widget.LinearLayout;
-
-          import android.widget.ProgressBar;
-
-          import android.widget.TextView;
-
-          import android.widget.Toast;
-
-          import androidx.appcompat.app.AppCompatActivity;
-
-
-
-          public class WebViewActivity extends AppCompatActivity {
-
-              private WebView webView;
-
-              private ProgressBar progressBar;
-
-              private TextView titleView;
-
-
-
-              private boolean isAllowedHost(String h) {
-
-                  if (h == null) return false;
-
-                  h = h.toLowerCase();
-
-                  if (h.equals("ecu.edu.eg") || h.endsWith(".ecu.edu.eg")) return true;
-
-                  if (h.equals("forms.gle") || h.equals("docs.google.com")) return true;
-
-                  if (h.equals("gemini.google.com") || h.equals("aistudio.google.com") || h.equals("accounts.google.com")
-
-                      || h.equals("ogs.google.com") || h.equals("clients6.google.com") || h.equals("myaccount.google.com")
-
-                      || h.endsWith(".gstatic.com") || h.endsWith(".googleapis.com") || h.endsWith(".googleusercontent.com")) {
-
-                      return true;
-
-                  }
-
-                  if (h.equals("microsoft.com") || h.endsWith(".microsoft.com") || h.equals("forms.office.com")
-
-                      || h.equals("forms.cloud.microsoft") || h.endsWith(".cloud.microsoft")
-
-                      || h.endsWith(".office.com") || h.endsWith(".office.net") || h.endsWith(".microsoftonline.com")
-
-                      || h.endsWith(".msauth.net") || h.endsWith(".msftauth.net") || h.endsWith(".live.com")
-
-                      || h.endsWith(".sharepoint.com") || h.endsWith(".azureedge.net") || h.endsWith(".msecnd.net")) {
-
-                      return true;
-
-                  }
-
-                  return false;
-
-              }
-
-
-
-              @Override
-
-              protected void onCreate(Bundle savedInstanceState) {
-
-                  super.onCreate(savedInstanceState);
-
-
-
-                  LinearLayout root = new LinearLayout(this);
-
-                  root.setOrientation(LinearLayout.VERTICAL);
-
-                  root.setBackgroundColor(Color.parseColor("#F5F0E8"));
-
-
-
-                  LinearLayout bar = new LinearLayout(this);
-
-                  bar.setOrientation(LinearLayout.HORIZONTAL);
-
-                  bar.setGravity(Gravity.CENTER_VERTICAL);
-
-                  bar.setPadding(16, 12, 16, 12);
-
-                  bar.setBackgroundColor(Color.parseColor("#1C1917"));
-
-
-
-                  Button btnHome = new Button(this);
-
-                  btnHome.setText("🏠 رجوع");
-
-                  btnHome.setTextColor(Color.parseColor("#F5F0E8"));
-
-                  btnHome.setBackgroundColor(Color.parseColor("#C2410C"));
-
-                  btnHome.setPadding(20, 8, 20, 8);
-
-                  btnHome.setOnClickListener(v -> finish());
-
-
-
-                  titleView = new TextView(this);
-
-                  titleView.setText("جاري التحميل...");
-
-                  titleView.setTextColor(Color.parseColor("#F5F0E8"));
-
-                  titleView.setTextSize(13f);
-
-                  titleView.setSingleLine(true);
-
-                  titleView.setPadding(20, 0, 20, 0);
-
-                  LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-
-                  titleView.setLayoutParams(tp);
-
-
-
-                  Button btnReload = new Button(this);
-
-                  btnReload.setText("🔄");
-
-                  btnReload.setTextColor(Color.parseColor("#F5F0E8"));
-
-                  btnReload.setBackgroundColor(Color.parseColor("#292521"));
-
-                  btnReload.setOnClickListener(v -> { if (webView != null) webView.reload(); });
-
-
-
-                  bar.addView(btnHome);
-
-                  bar.addView(titleView);
-
-                  bar.addView(btnReload);
-
-
-
-                  progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-
-                  progressBar.setMax(100);
-
-                  progressBar.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 8));
-
-
-
-                  webView = new WebView(this);
-
-                  webView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-
-
-                  root.addView(bar);
-
-                  root.addView(progressBar);
-
-                  root.addView(webView);
-
-                  setContentView(root);
-
-
-
-                  WebSettings ws = webView.getSettings();
-
-                  ws.setJavaScriptEnabled(true);
-
-                  ws.setDomStorageEnabled(true);
-
-                  ws.setDatabaseEnabled(true);
-
-                  ws.setAllowFileAccess(true);
-
-                  ws.setAllowContentAccess(true);
-
-                  ws.setJavaScriptCanOpenWindowsAutomatically(true);
-
-                  ws.setSupportMultipleWindows(false);
-
-                  ws.setUseWideViewPort(true);
-
-                  ws.setLoadWithOverviewMode(true);
-
-                  ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-
-                  String ua = ws.getUserAgentString();
-
-                  if (ua != null) {
-
-                      ws.setUserAgentString(ua.replace("; wv", ""));
-
-                  }
-
-
-
-                  CookieManager cm = CookieManager.getInstance();
-
-                  cm.setAcceptCookie(true);
-
-                  cm.setAcceptThirdPartyCookies(webView, true);
-
-
-
-                  webView.setWebChromeClient(new WebChromeClient() {
-
-                      @Override
-
-                      public void onProgressChanged(WebView view, int newProgress) {
-
-                          progressBar.setProgress(newProgress);
-
-                          progressBar.setVisibility(newProgress < 100 ? View.VISIBLE : View.GONE);
-
-                      }
-
-
-
-                      @Override
-
-                      public void onReceivedTitle(WebView view, String title) {
-
-                          if (title != null && !title.isEmpty()) {
-
-                              titleView.setText(title);
-
-                          }
-
-                      }
-
-                  });
-
-
-
-                  webView.setWebViewClient(new WebViewClient() {
-
-                      @Override
-
-                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-
-                          Uri uri = request.getUrl();
-
-                          String raw = uri != null ? uri.toString() : "";
-
-                          if (raw.startsWith("about:") || raw.startsWith("data:") || raw.startsWith("blob:")) return false;
-
-                          if (uri != null && uri.getHost() != null) {
-
-                              if (isAllowedHost(uri.getHost())) {
-
-                                  return false;
-
-                              }
-
-                              Toast.makeText(WebViewActivity.this, "محجوب: مسموح فقط بمواقع الجامعة والـ Forms و Gemini", Toast.LENGTH_SHORT).show();
-
-                              return true;
-
-                          }
-
-                          return true;
-
-                      }
-
-
-
-                      @Override
-
-                      public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-
-                          String url = error != null ? error.getUrl() : "";
-
-                          if (url != null && url.contains("ecu.edu.eg")) {
-
-                              handler.proceed();
-
-                          } else {
-
-                              handler.cancel();
-
-                          }
-
-                      }
-
-                  });
-
-
-
-                  String targetUrl = getIntent().getStringExtra("url");
-
-                  if (targetUrl != null && !targetUrl.isEmpty()) {
-
-                      titleView.setText(targetUrl);
-
-                      webView.loadUrl(targetUrl);
-
-                  } else {
-
-                      finish();
-
-                  }
 
               }
 
@@ -550,13 +230,19 @@ jobs:
 
               public void onBackPressed() {
 
-                  if (webView != null && webView.canGoBack()) {
+                  try {
 
-                      webView.goBack();
+                      WebView wv = this.bridge.getWebView();
 
-                      return;
+                      if (wv != null && wv.canGoBack()) {
 
-                  }
+                          wv.goBack();
+
+                          return;
+
+                      }
+
+                  } catch (Exception ignored) {}
 
                   super.onBackPressed();
 
