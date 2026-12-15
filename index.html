@@ -130,6 +130,8 @@
   .btn-ghost {
     background: var(--sd-surface-2); color: var(--sd-ink);
     border: 1px solid var(--sd-border);
+    font-size: 12px;
+    padding: 10px 8px;
   }
   .btn-danger {
     background: var(--sd-danger-soft); color: var(--sd-danger); border: 1px solid transparent;
@@ -152,7 +154,7 @@
     margin-top: 10px; padding: 10px 12px; border-radius: 10px;
     font-size: 12.5px; font-weight: 600; display: none; word-break: break-word;
   }
-  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .hist-item {
     padding: 8px 0; border-bottom: 1px solid var(--sd-border);
     display: flex; justify-content: space-between; align-items: center;
@@ -186,14 +188,22 @@
   <div class="card">
     <div class="card-title">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      <span>وصول سريع جوه التطبيق</span>
+      <span>وصول سريع جوه التطبيق (زي Native Alpha)</span>
     </div>
-    <button id="btnOpenGemini" type="button" class="btn btn-gemini" style="width:100%;margin-bottom:8px;">
+    <button id="btnOpenGemini" type="button" class="btn btn-gemini" style="width:100%;">
       <span>✨ فتح Gemini جوه التطبيق</span>
     </button>
     <div class="quick-grid">
       <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://lms.ecu.edu.eg/">🎓 ECU LMS</button>
       <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://sis.ecu.edu.eg/">📋 ECU SIS</button>
+    </div>
+    <button type="button" class="btn btn-sage quick-url-btn" style="width:100%;margin-top:8px;" data-url="https://forms.cloud.microsoft/pages/responsepage.aspx?id=4OVqUY2190e597po59H1qu8TXThDdPVHnDtZ7PppREZURU1OME5RSDM3Sko0M1hWOTJWMVRZRENVTC4u&origin=QRCode&qrcodeorigin=presentation&route=shorturl">
+      <span>📝 فورم الحضور المباشر (ECU QR Form)</span>
+    </button>
+    <div class="quick-grid">
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.cloud.microsoft/">☁️ forms.cloud.microsoft</button>
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.office.com/">📄 forms.office.com</button>
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.microsoft.com/" style="grid-column:1 / -1;">🔷 forms.microsoft.com</button>
     </div>
   </div>
 
