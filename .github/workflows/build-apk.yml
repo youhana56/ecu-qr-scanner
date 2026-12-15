@@ -1,276 +1,138 @@
 name: Build ECU QR Scanner APK
-
 on:
-
   workflow_dispatch:
-
   push:
-
     branches: [ main, master ]
 
-
-
 jobs:
-
   build-apk:
-
     runs-on: ubuntu-latest
-
     steps:
-
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
-
         with:
-
           node-version: '20'
-
       - uses: actions/setup-java@v4
-
         with:
-
           distribution: 'temurin'
-
           java-version: '21'
-
       - name: Prepare www & Capacitor
-
         run: |
-
           mkdir -p www
-
           cp index.html manifest.json icon-192.png icon-512.png www/
-
           npm init -y
-
           npm install @capacitor/core @capacitor/cli @capacitor/android jsqr
-
           cp node_modules/jsqr/dist/jsQR.js www/jsqr.js
-
           npx cap init "ECU QR" "com.ecu.qrscanner" --web-dir=www
-
           node -e '
-
             const fs = require("fs");
-
             const cfg = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
-
             cfg.server = {
-
               androidScheme: "https",
-
               allowNavigation: [
-
                 "*.ecu.edu.eg",
-
                 "lms.ecu.edu.eg",
-
                 "sis.ecu.edu.eg",
-
                 "forms.gle",
-
                 "docs.google.com",
-
                 "accounts.google.com",
-
                 "gemini.google.com",
-
                 "aistudio.google.com",
-
                 "*.google.com",
-
                 "*.googleusercontent.com",
-
                 "*.gstatic.com",
-
                 "*.googleapis.com",
-
                 "*.office.com",
-
                 "*.office.net",
-
                 "*.microsoft.com",
-
                 "*.cloud.microsoft",
-
                 "forms.cloud.microsoft",
-
                 "*.microsoftonline.com",
-
                 "*.msauth.net",
-
                 "*.msftauth.net",
-
                 "*.live.com",
-
                 "*.sharepoint.com",
-
                 "*.azureedge.net",
-
                 "*.msecnd.net"
-
               ]
-
             };
-
             fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
-
           '
-
           npx cap add android
-
           python3 -c '
-
             p = "android/app/src/main/AndroidManifest.xml"
-
             s = open(p).read()
-
             if "android.permission.CAMERA" not in s:
-
                 s = s.replace("<application", "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <application", 1)
-
             if "android.permission.READ_MEDIA_IMAGES" not in s:
-
                 s = s.replace("<application", "<uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <application", 1)
-
             open(p, "w").write(s)
 
-
-
             bg = "android/build.gradle"
-
             bgs = open(bg).read()
-
             mirror = "maven { url \"https://maven-central.storage-download.googleapis.com/maven2/\" }\n        "
-
             if "maven-central.storage-download.googleapis.com" not in bgs:
-
                 bgs = bgs.replace("mavenCentral()", mirror + "mavenCentral()")
-
                 open(bg, "w").write(bgs)
-
           '
-
           cat << 'EOF' > android/app/src/main/java/com/ecu/qrscanner/MainActivity.java
-
           package com.ecu.qrscanner;
 
-
-
           import android.Manifest;
-
           import android.content.pm.PackageManager;
-
           import android.os.Bundle;
-
           import android.webkit.CookieManager;
-
           import android.webkit.WebSettings;
-
           import android.webkit.WebView;
-
           import androidx.core.app.ActivityCompat;
-
           import androidx.core.content.ContextCompat;
-
           import com.getcapacitor.BridgeActivity;
 
-
-
           public class MainActivity extends BridgeActivity {
-
               @Override
-
               public void onCreate(Bundle savedInstanceState) {
-
                   super.onCreate(savedInstanceState);
-
                   if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-
                       ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 1001);
-
                   }
-
                   try {
-
                       WebView wv = this.bridge.getWebView();
-
                       WebSettings ws = wv.getSettings();
-
                       ws.setJavaScriptEnabled(true);
-
                       ws.setDomStorageEnabled(true);
-
                       ws.setDatabaseEnabled(true);
-
                       ws.setJavaScriptCanOpenWindowsAutomatically(true);
-
                       String ua = ws.getUserAgentString();
-
                       if (ua != null) {
-
                           ws.setUserAgentString(ua.replace("; wv", ""));
-
                       }
-
                       CookieManager cm = CookieManager.getInstance();
-
                       cm.setAcceptCookie(true);
-
                       cm.setAcceptThirdPartyCookies(wv, true);
-
                   } catch (Exception ignored) {}
-
               }
-
-
 
               @Override
-
               public void onBackPressed() {
-
                   try {
-
                       WebView wv = this.bridge.getWebView();
-
                       if (wv != null && wv.canGoBack()) {
-
                           wv.goBack();
-
                           return;
-
                       }
-
                   } catch (Exception ignored) {}
-
                   super.onBackPressed();
-
               }
-
           }
-
           EOF
-
           npx cap sync android
-
       - name: Build Debug APK
-
         run: |
-
           cd android
-
           chmod +x gradlew
-
           ./gradlew assembleDebug --no-daemon --max-workers=2
-
       - name: Upload APK Artifact
-
         uses: actions/upload-artifact@v4
-
         with:
-
           name: ECU-QR-Scanner-APK
-
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
