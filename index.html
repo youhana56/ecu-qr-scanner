@@ -191,7 +191,6 @@
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;">
-      <span id="nativePill" class="native-pill">Web</span>
       <button id="btnOpenJsonModal" type="button" class="btn btn-amber" style="padding:6px 10px;font-size:11px;background:var(--sd-amber-soft);color:var(--sd-amber);border:1px solid var(--sd-border);">✨ JSON</button>
       <button id="btnTheme" type="button" class="icon-btn" title="تغيير المظهر">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -371,13 +370,6 @@
     badgesBox.innerHTML = allHosts.map(h => `<span class="badge">${h === 'docs.google.com' ? 'docs.google.com/forms' : h}</span>`).join('');
   }
 
-  const pill = document.getElementById('nativePill');
-  if (window.EcuNative && typeof window.EcuNative.openUrl === 'function') {
-    pill.textContent = 'Native: ON';
-    pill.classList.add('on');
-  } else {
-    pill.textContent = 'Web Mode';
-  }
 
   if (localStorage.getItem('ecu_qr_dark') === '1') {
     document.documentElement.classList.add('dark-desk');
@@ -406,6 +398,7 @@
     if (openUrl) {
       const a = document.createElement('a');
       a.href = openUrl;
+      if (window.self !== window.top) { a.target = '_blank'; a.rel = 'noopener'; }
       a.textContent = 'اضغط هنا لو الصفحة مفتحتش تلقائياً';
       a.style.cssText = 'display:inline-block;margin-top:6px;color:var(--sd-sage);text-decoration:underline;font-weight:800;';
       a.onclick = function(ev) {
@@ -447,12 +440,15 @@
   }
 
   function openInsideApp(url) {
-    showStatus('جاري فتح الصفحة جوه التطبيق...', 'ok', url);
-    if (window.EcuNative && typeof window.EcuNative.openUrl === 'function') {
-      try {
-        window.EcuNative.openUrl(url);
+    showStatus('جاري فتح الصفحة...', 'ok', url);
+    try {
+      if (window.self !== window.top) {
+        window.open(url, '_blank', 'noopener');
         return;
-      } catch (e) {}
+      }
+    } catch (e) {
+      window.open(url, '_blank', 'noopener');
+      return;
     }
     window.location.assign(url);
   }
