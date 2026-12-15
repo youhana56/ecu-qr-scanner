@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ECU QR Scanner</title>
 <link rel="manifest" href="manifest.json">
+<script src="jsqr.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(s);"></script>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -33,13 +34,51 @@
     margin-bottom: 12px;
     box-shadow: 0 2px 8px rgba(15,23,42,0.04);
   }
-  video {
+  .scanner-wrap {
+    position: relative;
     width: 100%;
     border-radius: 12px;
+    overflow: hidden;
     background: #0F172A;
     aspect-ratio: 4/3;
+  }
+  video {
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     display: block;
+  }
+  .scan-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .scan-frame {
+    width: 62%;
+    aspect-ratio: 1/1;
+    border: 2px solid rgba(45, 212, 191, 0.85);
+    border-radius: 14px;
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35);
+    position: relative;
+    overflow: hidden;
+  }
+  .scan-line {
+    display: none;
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    height: 2.5px;
+    background: #2DD4BF;
+    box-shadow: 0 0 8px #2DD4BF;
+    animation: scanMove 2s ease-in-out infinite;
+  }
+  .scanning .scan-line { display: block; }
+  @keyframes scanMove {
+    0%, 100% { top: 8%; }
+    50% { top: 88%; }
   }
   .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   button, .btn-label {
@@ -85,6 +124,7 @@
     font-size: 12.5px;
     font-weight: 600;
     display: none;
+    word-break: break-word;
   }
   .hist-item {
     padding: 8px 0;
@@ -106,7 +146,13 @@
   </div>
 
   <div class="card">
-    <video id="camVideo" playsinline muted></video>
+    <div id="scannerWrap" class="scanner-wrap">
+      <video id="camVideo" playsinline muted autoplay></video>
+      <div class="scan-overlay">
+        <div class="scan-frame"><div class="scan-line"></div></div>
+      </div>
+    </div>
+    <canvas id="scanCanvas" style="display:none;"></canvas>
     <div class="btn-row">
       <button id="btnStartCam" type="button" class="btn-primary">📷 افتح الكاميرا</button>
       <label class="btn-secondary" style="cursor:pointer;">
@@ -132,6 +178,7 @@
       <span class="badge">docs.google.com/forms</span>
       <span class="badge">forms.office.com</span>
       <span class="badge">forms.microsoft.com</span>
+      <span class="badge">forms.cloud.microsoft</span>
     </div>
   </div>
 
@@ -151,10 +198,15 @@
     'forms.gle',
     'docs.google.com',
     'forms.office.com',
-    'forms.microsoft.com'
+    'forms.microsoft.com',
+    'forms.cloud.microsoft'
   ];
 
   const video = document.getElementById('camVideo');
+  const canvas = document.getElementById('scanCanvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const wrap = document.getElementById('scannerWrap');
+  const btnCam = document.getElementById('btnStartCam');
   const statusEl = document.getElementById('scanStatus');
   const histBox = document.getElementById('historyBox');
   let stream = null;
@@ -209,7 +261,7 @@
       <div class="hist-item">
         <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;flex:1;">${it.url}</div>
         <span style="color:#64748B;">${it.ts}</span>
-        ${it.allowed ? `<button onclick="window.__openEcuUrl('${it.url.replace(/'/g, "\'")}')" class="btn-primary" style="padding:4px 8px;font-size:11px;">فتح</button>` : '<span style="color:#991B1B;font-weight:700;">محجوب</span>'}
+        ${it.allowed ? `<button onclick="window.__openEcuUrl('${it.url.replace(/'/g, "\\'")}')" class="btn-primary" style="padding:4px 8px;font-size:11px;">فتح</button>` : '<span style="color:#991B1B;font-weight:700;">محجوب</span>'}
       </div>
     `).join('');
   }
@@ -232,62 +284,100 @@
 
   function stopCam() {
     scanning = false;
+    wrap.classList.remove('scanning');
+    btnCam.textContent = '📷 افتح الكاميرا';
     if (stream) {
       stream.getTracks().forEach(t => t.stop());
       stream = null;
     }
+    video.srcObject = null;
+  }
+
+  function decodeFrameWithJsQR(src, w, h) {
+    if (typeof window.jsQR !== 'function' || !w || !h) return null;
+    const maxSide = 900;
+    const scale = Math.min(1, maxSide / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * scale));
+    const ch = Math.max(1, Math.round(h * scale));
+    canvas.width = cw;
+    canvas.height = ch;
+    ctx.drawImage(src, 0, 0, cw, ch);
+    const imgData = ctx.getImageData(0, 0, cw, ch);
+    const code = window.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+    return code && code.data ? code.data : null;
   }
 
   async function startCam() {
-    if (!('BarcodeDetector' in window)) {
-      showStatus('⚠️ الكاميرا المباشرة غير مدعومة هنا — اضغط "صور الـ QR" لالتقاط صورة بالكاميرا.', 'warn');
+    if (scanning) {
+      stopCam();
+      showStatus('⏹️ تم إيقاف الكاميرا.', 'warn');
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showStatus('⚠️ الكاميرا المباشرة غير مدعومة هنا — اضغط "صور الـ QR".', 'warn');
       return;
     }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
       video.srcObject = stream;
       await video.play();
       scanning = true;
+      wrap.classList.add('scanning');
+      btnCam.textContent = '⏹️ إيقاف الكاميرا';
       showStatus('📷 وجّه الكاميرا على الـ QR Code...', 'warn');
-      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+
+      const nativeDetector = ('BarcodeDetector' in window) ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
       const tick = async () => {
         if (!scanning) return;
         try {
-          const codes = await detector.detect(video);
-          if (codes && codes.length > 0 && codes[0].rawValue) {
-            handleDecodedText(codes[0].rawValue);
-            return;
+          if (video.readyState >= 2) {
+            if (typeof window.jsQR === 'function') {
+              const txt = decodeFrameWithJsQR(video, video.videoWidth, video.videoHeight);
+              if (txt) { handleDecodedText(txt); return; }
+            }
+            if (nativeDetector) {
+              const codes = await nativeDetector.detect(video);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                handleDecodedText(codes[0].rawValue);
+                return;
+              }
+            }
           }
         } catch (e) {}
-        requestAnimationFrame(tick);
+        if (scanning) setTimeout(() => requestAnimationFrame(tick), 120);
       };
       requestAnimationFrame(tick);
     } catch (err) {
-      showStatus('⚠️ تعذر فتح الكاميرا المباشرة — اضغط "صور الـ QR" بدلاً منها.', 'warn');
+      showStatus('⚠️ تأكد من السماح بإذن الكاميرا للتطبيق أو اضغط "صور الـ QR".', 'warn');
     }
   }
 
-  document.getElementById('btnStartCam').addEventListener('click', startCam);
+  btnCam.addEventListener('click', startCam);
 
   document.getElementById('fileInput').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    if (!('BarcodeDetector' in window)) {
-      showStatus('⚠️ جهازك لا يدعم قراءة الـ QR من الصورة داخل WebView.', 'err');
-      return;
-    }
+    showStatus('🔍 جاري فحص صورة الـ QR...', 'warn');
     try {
       const bmp = await createImageBitmap(file);
-      const detector = new BarcodeDetector({ formats: ['qr_code'] });
-      const codes = await detector.detect(bmp);
-      if (codes && codes.length > 0 && codes[0].rawValue) {
-        handleDecodedText(codes[0].rawValue);
+      let decoded = decodeFrameWithJsQR(bmp, bmp.width, bmp.height);
+      if (!decoded && ('BarcodeDetector' in window)) {
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const codes = await detector.detect(bmp);
+        if (codes && codes.length > 0 && codes[0].rawValue) decoded = codes[0].rawValue;
+      }
+      if (decoded) {
+        handleDecodedText(decoded);
       } else {
         showStatus('❌ ملقتش QR Code واضح في الصورة، جرب تقرب شوية.', 'err');
       }
     } catch (err) {
       showStatus('❌ خطأ في قراءة الصورة: ' + err.message, 'err');
     }
+    e.target.value = '';
   });
 
   document.getElementById('btnOpenManual').addEventListener('click', () => {
