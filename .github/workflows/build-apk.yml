@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -79,16 +79,33 @@ jobs:
           package com.ecu.qrscanner;
 
           import android.Manifest;
+          import android.app.Dialog;
+          import android.app.DownloadManager;
+          import android.content.Context;
           import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.net.Uri;
           import android.os.Bundle;
+          import android.os.Environment;
+          import android.view.Gravity;
+          import android.view.ViewGroup;
           import android.webkit.CookieManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.URLUtil;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.Toast;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
+              private Dialog lmsDialog;
+              private WebView lmsWebView;
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
@@ -109,12 +126,182 @@ jobs:
                       CookieManager cm = CookieManager.getInstance();
                       cm.setAcceptCookie(true);
                       cm.setAcceptThirdPartyCookies(wv, true);
+                      wv.addJavascriptInterface(new EcuLmsBridge(), "EcuLmsNative");
+                      wv.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+                          String guess = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                          enqueueDownload(url, "ECU_Lectures", guess);
+                          Toast.makeText(this, "Downloading " + guess, Toast.LENGTH_SHORT).show();
+                      });
                   } catch (Exception ignored) {}
+              }
+
+              public class EcuLmsBridge {
+                  @JavascriptInterface
+                  public void openLms() {
+                      runOnUiThread(() -> showLmsOverlay("https://lms.ecu.edu.eg"));
+                  }
+
+                  @JavascriptInterface
+                  public void openLmsUrl(String url) {
+                      runOnUiThread(() -> showLmsOverlay(url));
+                  }
+
+                  @JavascriptInterface
+                  public void downloadPdf(String url, String folderName, String fileName) {
+                      runOnUiThread(() -> enqueueDownload(url, folderName, fileName));
+                  }
+              }
+
+              private void enqueueDownload(String url, String folderName, String fileName) {
+                  try {
+                      String cleanFolder = (folderName == null || folderName.trim().isEmpty()) ? "ECU_Lectures" : folderName.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+                      String cleanFile = (fileName == null || fileName.trim().isEmpty()) ? "lecture.pdf" : fileName.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+                      if (!cleanFile.toLowerCase().matches(".*\\.(pdf|pptx?|docx?|xlsx?)$")) {
+                          cleanFile = cleanFile + ".pdf";
+                      }
+                      DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                      String cookie = CookieManager.getInstance().getCookie(url);
+                      if (cookie != null && !cookie.isEmpty()) {
+                          req.addRequestHeader("Cookie", cookie);
+                      }
+                      if (lmsWebView != null && lmsWebView.getSettings().getUserAgentString() != null) {
+                          req.addRequestHeader("User-Agent", lmsWebView.getSettings().getUserAgentString());
+                      }
+                      req.setTitle(cleanFile);
+                      req.setDescription("Downloading to Downloads/" + cleanFolder);
+                      req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                      req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, cleanFolder + "/" + cleanFile);
+                      DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                      if (dm != null) {
+                          dm.enqueue(req);
+                      }
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Download error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                  }
+              }
+
+              private void showLmsOverlay(String startUrl) {
+                  String targetUrl = (startUrl == null || startUrl.trim().isEmpty()) ? "https://lms.ecu.edu.eg" : startUrl;
+                  if (lmsDialog != null && lmsDialog.isShowing()) {
+                      if (lmsWebView != null) lmsWebView.loadUrl(targetUrl);
+                      return;
+                  }
+
+                  lmsDialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(Color.parseColor("#FAF8F4"));
+
+                  LinearLayout topBar = new LinearLayout(this);
+                  topBar.setOrientation(LinearLayout.HORIZONTAL);
+                  topBar.setPadding(20, 16, 20, 16);
+                  topBar.setBackgroundColor(Color.parseColor("#1E3A5F"));
+                  topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+                  TextView backBtn = new TextView(this);
+                  backBtn.setText("← Back");
+                  backBtn.setTextColor(Color.WHITE);
+                  backBtn.setPadding(16, 10, 16, 10);
+                  backBtn.setOnClickListener(v -> { if (lmsWebView != null && lmsWebView.canGoBack()) lmsWebView.goBack(); });
+
+                  TextView titleTxt = new TextView(this);
+                  titleTxt.setText("ECU LMS");
+                  titleTxt.setTextColor(Color.WHITE);
+                  titleTxt.setTextSize(15f);
+                  titleTxt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                  TextView dlBtn = new TextView(this);
+                  dlBtn.setText("📥 Download PDFs");
+                  dlBtn.setTextColor(Color.WHITE);
+                  dlBtn.setBackgroundColor(Color.parseColor("#0F766E"));
+                  dlBtn.setPadding(20, 12, 20, 12);
+                  dlBtn.setOnClickListener(v -> injectPdfScanner());
+
+                  TextView closeBtn = new TextView(this);
+                  closeBtn.setText("✕");
+                  closeBtn.setTextColor(Color.WHITE);
+                  closeBtn.setBackgroundColor(Color.parseColor("#B45309"));
+                  closeBtn.setPadding(20, 12, 20, 12);
+                  closeBtn.setOnClickListener(v -> { if (lmsDialog != null) lmsDialog.dismiss(); });
+
+                  topBar.addView(backBtn);
+                  topBar.addView(titleTxt);
+                  topBar.addView(dlBtn);
+                  topBar.addView(closeBtn);
+
+                  lmsWebView = new WebView(this);
+                  lmsWebView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                  WebSettings ws = lmsWebView.getSettings();
+                  ws.setJavaScriptEnabled(true);
+                  ws.setDomStorageEnabled(true);
+                  ws.setDatabaseEnabled(true);
+                  ws.setUseWideViewPort(true);
+                  ws.setLoadWithOverviewMode(true);
+                  ws.setBuiltInZoomControls(true);
+                  ws.setDisplayZoomControls(false);
+                  String ua = ws.getUserAgentString();
+                  if (ua != null) ws.setUserAgentString(ua.replace("; wv", ""));
+
+                  CookieManager cm = CookieManager.getInstance();
+                  cm.setAcceptCookie(true);
+                  cm.setAcceptThirdPartyCookies(lmsWebView, true);
+
+                  lmsWebView.addJavascriptInterface(new EcuLmsBridge(), "EcuLmsNative");
+                  lmsWebView.setWebViewClient(new WebViewClient());
+                  lmsWebView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+                      String guess = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                      enqueueDownload(url, "ECU_Lectures", guess);
+                      Toast.makeText(this, "Downloading " + guess + " to Downloads/ECU_Lectures", Toast.LENGTH_SHORT).show();
+                  });
+                  lmsWebView.loadUrl(targetUrl);
+
+                  root.addView(topBar);
+                  root.addView(lmsWebView);
+                  lmsDialog.setContentView(root);
+                  lmsDialog.show();
+              }
+
+              private void injectPdfScanner() {
+                  if (lmsWebView == null) return;
+                  String js = "(async()=>{"
+                      + "const old=document.getElementById('ecu-dl-box');if(old)old.remove();"
+                      + "const seen=new Set(),items=[];"
+                      + "document.querySelectorAll('a[href]').forEach(a=>{"
+                      + "  const h=a.href;if(!h||seen.has(h)||/\\.zip(\\?|$)|download_folder\\.php/i.test(h))return;"
+                      + "  if(/mod\\/resource\\/view\\.php|pluginfile\\.php|\\.(pdf|pptx?|docx?|xlsx?)(\\?|$)/i.test(h)){"
+                      + "    seen.add(h);let t=(a.innerText||'').replace(/\\s+/g,' ').replace(/\\s*(File|PDF|Document)\\s*$/i,'').trim();"
+                      + "    items.push({url:h,title:t||h.split('/').pop().split('?')[0]});"
+                      + "  }"
+                      + "});"
+                      + "if(!items.length){alert('No lecture links found on this page.');return;}"
+                      + "let defSub=(document.querySelector('.page-header-headings h1,h1')?.innerText||document.title||'ECU_Lectures').replace(/Course:\\s*/i,'').replace(/[\\\\/:*?\"<>|]/g,'_').replace(/\\s+/g,' ').trim().slice(0,50)||'ECU_Lectures';"
+                      + "const box=document.createElement('div');box.id='ecu-dl-box';"
+                      + "box.style.cssText='position:fixed;top:12px;left:12px;right:12px;max-height:82vh;background:#faf8f4;color:#1e293b;border:2px solid #0f766e;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,0.3);z-index:999999;font-family:system-ui,sans-serif;padding:14px;display:flex;flex-direction:column;gap:8px';"
+                      + "box.innerHTML='<div style=\"display:flex;justify-content:space-between;align-items:center\"><b style=\"font-size:14px;color:#0f766e\">Download ECU Lectures (PDF)</b><button id=\"ecu-x\" style=\"border:none;background:transparent;font-size:20px;color:#64748b\">✕</button></div><input id=\"ecu-fld\" style=\"padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;font-weight:600\"><div style=\"display:flex;gap:6px\"><input id=\"ecu-flt\" placeholder=\"Filter...\" style=\"flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px\"><button id=\"ecu-all\" style=\"padding:6px 10px;border:none;border-radius:6px;background:#e2e8f0;font-weight:700\">All</button><button id=\"ecu-none\" style=\"padding:6px 10px;border:none;border-radius:6px;background:#e2e8f0;font-weight:700\">None</button></div><div id=\"ecu-lst\" style=\"overflow-y:auto;max-height:44vh;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:6px;font-size:13px\"></div><button id=\"ecu-go\" style=\"padding:12px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:14px\">Create Folder & Download PDFs</button><div id=\"ecu-st\" style=\"font-size:12px;font-weight:600;color:#0f766e\"></div>';"
+                      + "document.body.appendChild(box);"
+                      + "const g=id=>document.getElementById(id),lst=g('ecu-lst'),st=g('ecu-st'),go=g('ecu-go');g('ecu-fld').value=defSub;"
+                      + "function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');}"
+                      + "function draw(){const q=(g('ecu-flt').value||'').toLowerCase().trim();const f=items.filter(x=>!q||x.title.toLowerCase().includes(q));lst.innerHTML=f.map(x=>'<label style=\"display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #f1f5f9\"><input type=\"checkbox\" class=\"ecu-c\" data-u=\"'+esc(x.url)+'\" data-t=\"'+esc(x.title)+'\" checked><span>'+esc(x.title)+'</span></label>').join('');}"
+                      + "draw();g('ecu-x').onclick=()=>box.remove();g('ecu-flt').oninput=draw;"
+                      + "g('ecu-all').onclick=()=>lst.querySelectorAll('.ecu-c').forEach(c=>c.checked=true);"
+                      + "g('ecu-none').onclick=()=>lst.querySelectorAll('.ecu-c').forEach(c=>c.checked=false);"
+                      + "async function getPdfUrl(u){if(/pluginfile\\.php|\\.(pdf|pptx?|docx?|xlsx?)(\\?|$)/i.test(u))return u;try{const r=await fetch(u+(u.includes('?')?'&':'?')+'redirect=1',{credentials:'include'});const ct=(r.headers.get('content-type')||'').toLowerCase();if(ct.includes('application/pdf')||/\\.pdf(\\?|$)/i.test(r.url))return r.url;if(ct.includes('text/html')){const d=new DOMParser().parseFromString(await r.text(),'text/html');const el=d.querySelector('a[href*=\"pluginfile.php\"][href*=\".pdf\"],a[href*=\".pdf\"],object[data*=\"pluginfile.php\"],iframe[src*=\"pluginfile.php\"],.resourceworkaround a[href]');if(el)return el.href||el.getAttribute('data')||el.getAttribute('src')||r.url;}return r.url||u;}catch(e){return u;}}"
+                      + "go.onclick=async()=>{const chks=[...lst.querySelectorAll('.ecu-c:checked')];if(!chks.length)return;const folder=(g('ecu-fld').value||'ECU_Lectures').trim();go.disabled=true;let n=0;for(let i=0;i<chks.length;i++){const c=chks[i];st.textContent='Queuing '+(i+1)+'/'+chks.length+'...';const u=await getPdfUrl(c.dataset.u);if(/\\.zip(\\?|$)/i.test(u))continue;const extM=u.split('?')[0].match(/\\.(pdf|pptx?|docx?|xlsx?)$/i);const ext=extM?'.'+extM[1].toLowerCase():'.pdf';const nm=c.dataset.t.replace(/\\.(pdf|pptx?|docx?|xlsx?)$/i,'').trim()||('lecture_'+(i+1));if(window.EcuLmsNative){window.EcuLmsNative.downloadPdf(u,folder,nm+ext);}n++;}go.disabled=false;st.textContent='Queued '+n+' PDFs to Downloads/'+folder+'/';};"
+                      + "})();";
+                  lmsWebView.evaluateJavascript(js, null);
               }
 
               @Override
               public void onBackPressed() {
                   try {
+                      if (lmsDialog != null && lmsDialog.isShowing()) {
+                          if (lmsWebView != null && lmsWebView.canGoBack()) {
+                              lmsWebView.goBack();
+                              return;
+                          }
+                          lmsDialog.dismiss();
+                          return;
+                      }
                       WebView wv = this.bridge.getWebView();
                       if (wv != null && wv.canGoBack()) {
                           wv.goBack();
@@ -130,7 +317,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --max-workers=2
+          ./gradlew assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.java.home="$JAVA_HOME"
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
