@@ -634,7 +634,13 @@
   document.querySelectorAll('.quick-url-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const u = btn.getAttribute('data-url');
-      if (u) openInsideApp(u);
+      if (!u) return;
+      if (u.includes('lms.ecu.edu.eg') && window.EcuLmsNative) {
+        if (window.EcuLmsNative.openLmsUrl) window.EcuLmsNative.openLmsUrl(u);
+        else window.EcuLmsNative.openLms();
+        return;
+      }
+      openInsideApp(u);
     });
   });
 
