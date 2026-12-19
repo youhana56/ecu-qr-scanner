@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#F5F0E8">
+<title>ECU QR Scanner — StudyDesk</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<script src="jsqr.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(s);"></script>
+<style>
+  :root {
+    --sd-bg: #F5F0E8;
+    --sd-surface: #FFFDF9;
+    --sd-surface-2: #EDE6D8;
+    --sd-border: #DFD5C5;
+    --sd-ink: #1C1917;
+    --sd-muted: #6B6257;
+    --sd-accent: #C2410C;
+    --sd-accent-soft: #FFEDD5;
+    --sd-sage: #2F6F4E;
+    --sd-sage-soft: #DCFCE7;
+    --sd-amber: #B45309;
+    --sd-amber-soft: #FEF3C7;
+    --sd-danger: #991B1B;
+    --sd-danger-soft: #FEE2E2;
+    --sd-shadow: 0 2px 10px rgba(28, 25, 23, 0.06);
+  }
+  html.dark-desk {
+    --sd-bg: #141210;
+    --sd-surface: #1E1B18;
+    --sd-surface-2: #292521;
+    --sd-border: #38322C;
+    --sd-ink: #F5F0E8;
+    --sd-muted: #A89F91;
+    --sd-accent: #EA580C;
+    --sd-accent-soft: rgba(234, 88, 12, 0.16);
+    --sd-sage: #34D399;
+    --sd-sage-soft: rgba(16, 185, 129, 0.16);
+    --sd-amber: #FBBF24;
+    --sd-amber-soft: rgba(245, 158, 11, 0.16);
+    --sd-danger: #FCA5A5;
+    --sd-danger-soft: rgba(220, 38, 38, 0.18);
+    --sd-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    background: var(--sd-bg);
+    color: var(--sd-ink);
+    margin: 0;
+    padding: 14px 14px 32px;
+    max-width: 480px;
+    margin-inline: auto;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 14px;
+    background: var(--sd-surface);
+    border: 1px solid var(--sd-border);
+    border-radius: 16px;
+    box-shadow: var(--sd-shadow);
+    margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: var(--sd-ink); color: var(--sd-bg);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+  .brand p { margin: 2px 0 0; font-size: 11px; color: var(--sd-muted); }
+  .native-pill {
+    font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 999px;
+    background: var(--sd-amber-soft); color: var(--sd-amber);
+  }
+  .native-pill.on { background: var(--sd-sage-soft); color: var(--sd-sage); }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--sd-surface-2); border: 1px solid var(--sd-border);
+    color: var(--sd-ink); display: inline-flex; align-items: center;
+    justify-content: center; cursor: pointer; padding: 0;
+  }
+  .card {
+    background: var(--sd-surface); border: 1px solid var(--sd-border);
+    border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    box-shadow: var(--sd-shadow);
+  }
+  .card-title {
+    font-size: 13px; font-weight: 700; color: var(--sd-ink);
+    margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+  }
+  .scanner-wrap {
+    position: relative; width: 100%; border-radius: 12px; overflow: hidden;
+    background: #1C1917; border: 1px solid var(--sd-border); aspect-ratio: 4/3;
+  }
+  video {
+    width: 100%; height: 100%; object-fit: cover; display: block; background: #1C1917;
+  }
+  .scan-overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; pointer-events: none;
+  }
+  .scan-frame {
+    width: 60%; aspect-ratio: 1/1; border: 2.5px solid var(--sd-accent);
+    border-radius: 14px; box-shadow: 0 0 0 9999px rgba(28, 25, 23, 0.42);
+    position: relative; overflow: hidden;
+  }
+  .scanning .scan-frame { border-color: #34D399; }
+  .scan-line {
+    display: none; position: absolute; left: 6%; right: 6%; height: 2.5px;
+    background: #34D399; box-shadow: 0 0 8px #34D399;
+    animation: scanMove 2s ease-in-out infinite;
+  }
+  .scanning .scan-line { display: block; }
+  @keyframes scanMove { 0%, 100% { top: 8%; } 50% { top: 88%; } }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .btn {
+    border: none; border-radius: 12px; padding: 11px 12px;
+    font-weight: 700; font-size: 13px; cursor: pointer; text-align: center;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    font-family: inherit; transition: filter 0.15s ease; text-decoration: none;
+  }
+  .btn:active { filter: brightness(0.92); }
+  .btn-accent { background: var(--sd-accent); color: #fff; }
+  .btn-sage { background: var(--sd-sage); color: #fff; }
+  .btn-gemini { background: linear-gradient(135deg, #2563EB, #7C3AED); color: #fff; }
+  .btn-ghost {
+    background: var(--sd-surface-2); color: var(--sd-ink);
+    border: 1px solid var(--sd-border); font-size: 12px; padding: 10px 8px;
+  }
+  .btn-danger {
+    background: var(--sd-danger-soft); color: var(--sd-danger); border: 1px solid transparent;
+  }
+  input[type="text"], textarea {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--sd-border); background: var(--sd-bg); color: var(--sd-ink);
+    font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    direction: ltr; margin-bottom: 8px; outline: none;
+  }
+  input[type="text"]:focus, textarea:focus { border-color: var(--sd-accent); }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 3px 9px; border-radius: 999px; margin: 2px;
+    background: var(--sd-surface-2); border: 1px solid var(--sd-border);
+    color: var(--sd-ink); direction: ltr;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .status {
+    margin-bottom: 12px; padding: 10px 12px; border-radius: 12px;
+    font-size: 12.5px; font-weight: 600; display: none; word-break: break-word;
+    box-shadow: var(--sd-shadow);
+  }
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .hist-item {
+    padding: 8px 0; border-bottom: 1px solid var(--sd-border);
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px; font-size: 12px;
+  }
+  .hist-item:last-child { border-bottom: none; }
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: rgba(20, 18, 16, 0.65); padding: 14px;
+    align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--sd-surface); border: 1px solid var(--sd-border);
+    border-radius: 18px; padding: 16px; width: 100%; max-width: 460px;
+    max-height: 90vh; overflow-y: auto; box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+  }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <rect x="7" y="7" width="4" height="4" rx="0.5"/><rect x="13" y="7" width="4" height="4" rx="0.5"/><rect x="7" y="13" width="4" height="4" rx="0.5"/><path d="M13 13h4v4h-4z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>ECU QR &amp; Study Hub</h1>
+        <p>مقفول على مواقع الجامعة والـ Forms و Gemini</p>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button id="btnLmsPdf" type="button" class="btn" style="padding:6px 10px;font-size:11px;background:var(--sd-sage-soft);color:var(--sd-sage);border:1px solid var(--sd-border);font-weight:700;" onclick="if(window.EcuLmsNative){window.EcuLmsNative.openLms();}else{window.open('https://lms.ecu.edu.eg','_blank');}">📥 LMS</button>
+      <button id="btnOpenJsonModal" type="button" class="btn btn-amber" style="padding:6px 10px;font-size:11px;background:var(--sd-amber-soft);color:var(--sd-amber);border:1px solid var(--sd-border);">✨ JSON</button>
+      <button id="btnTheme" type="button" class="icon-btn" title="تغيير المظهر">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="scanStatus" class="status"></div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>وصول سريع جوه التطبيق (زي Native Alpha)</span>
+    </div>
+    <button id="btnOpenGemini" type="button" class="btn btn-gemini" style="width:100%;">
+      <span>✨ فتح Gemini جوه التطبيق</span>
+    </button>
+    <div class="quick-grid">
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://lms.ecu.edu.eg/">🎓 ECU LMS</button>
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://sis.ecu.edu.eg/">📋 ECU SIS</button>
+    </div>
+    <button type="button" class="btn btn-sage quick-url-btn" style="width:100%;margin-top:8px;" data-url="https://forms.cloud.microsoft/pages/responsepage.aspx?id=4OVqUY2190e597po59H1qu8TXThDdPVHnDtZ7PppREZURU1OME5RSDM3Sko0M1hWOTJWMVRZRENVTC4u&origin=QRCode&qrcodeorigin=presentation&route=shorturl">
+      <span>📝 فورم الحضور المباشر (ECU QR Form)</span>
+    </button>
+    <div class="quick-grid">
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.cloud.microsoft/">☁️ forms.cloud.microsoft</button>
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.office.com/">📄 forms.office.com</button>
+      <button type="button" class="btn btn-ghost quick-url-btn" data-url="https://forms.microsoft.com/" style="grid-column:1 / -1;">🔷 forms.microsoft.com</button>
+    </div>
+    <div id="customLinksBox" class="quick-grid" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="card">
+    <div id="scannerWrap" class="scanner-wrap">
+      <video id="camVideo" autoplay playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+      <div class="scan-overlay">
+        <div class="scan-frame"><div class="scan-line"></div></div>
+      </div>
+    </div>
+    <canvas id="scanCanvas" style="display:none;"></canvas>
+
+    <div class="btn-row">
+      <button id="btnStartCam" type="button" class="btn btn-accent">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+        <span id="camBtnText">افتح الكاميرا</span>
+      </button>
+      <label class="btn btn-ghost" style="cursor:pointer;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>صور الـ QR</span>
+        <input type="file" id="cameraCaptureInput" accept="image/*" capture="environment" style="display:none;">
+      </label>
+    </div>
+
+    <label class="btn btn-sage" style="width:100%;margin-top:8px;cursor:pointer;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>📁 رفع صورة QR من الملفات / المعرض</span>
+      <input type="file" id="uploadFileInput" accept="image/*" style="display:none;">
+    </label>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span>أو الصق الرابط مباشرة</span>
+    </div>
+    <input type="text" id="manualUrl" placeholder="https://forms.cloud.microsoft/...">
+    <button id="btnOpenManual" type="button" class="btn btn-sage" style="width:100%;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+      <span>فتح الرابط جوه التطبيق</span>
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>المواقع المسموح بفتحها فقط</span>
+    </div>
+    <div id="badgesBox" style="direction:ltr;text-align:left;">
+      <span class="badge">lms.ecu.edu.eg</span>
+      <span class="badge">sis.ecu.edu.eg</span>
+      <span class="badge">forms.gle</span>
+      <span class="badge">docs.google.com/forms</span>
+      <span class="badge">forms.office.com</span>
+      <span class="badge">forms.microsoft.com</span>
+      <span class="badge">forms.cloud.microsoft</span>
+      <span class="badge">gemini.google.com</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <div class="card-title" style="margin-bottom:0;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>سجل الـ QR الأخير</span>
+      </div>
+      <button id="btnClearHist" type="button" class="btn btn-danger" style="padding:4px 10px;font-size:11px;">مسح</button>
+    </div>
+    <div id="historyBox" style="color:var(--sd-muted);font-size:12px;">مفيش روابط لسه.</div>
+  </div>
+
+  <!-- Gemini JSON & Live Code Modal (same workflow as Study & Rx Codex) -->
+  <div id="jsonModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div class="card-title" style="margin:0;">✨ Gemini JSON / Live Code Import</div>
+        <button id="btnCloseJsonModal" type="button" class="btn btn-ghost" style="padding:5px 10px;">إغلاق</button>
+      </div>
+      <p style="font-size:11.5px;color:var(--sd-muted);margin:0 0 8px;">الصق كود JSON من Gemini أو حمّل ملف JSON لإضافة أزرار أو روابط جامعة جديدة أوفلاين من غير إعادة بناء الـ APK.</p>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <label class="btn btn-sage" style="flex:1;padding:8px;font-size:12px;cursor:pointer;">
+          <span>📂 Load JSON File</span>
+          <input type="file" id="jsonFileInput" accept=".json,.txt,application/json,text/plain" style="display:none;">
+        </label>
+        <button id="btnClearJsonBox" type="button" class="btn btn-danger" style="padding:8px 12px;font-size:12px;">🗑️ Clear</button>
+      </div>
+      <textarea id="jsonImportBox" rows="6" placeholder='{"links":[{"title":"📝 Quiz Form","url":"https://forms.cloud.microsoft/..."}],"hosts":["example.ecu.edu.eg"]}'></textarea>
+      <div class="btn-row" style="margin-top:0;">
+        <button id="btnApplyJson" type="button" class="btn btn-accent">✅ حفظ وتطبيق JSON</button>
+        <button id="btnResetJson" type="button" class="btn btn-ghost">↺ مسح الإضافات</button>
+      </div>
+      <div id="jsonStatus" style="margin-top:8px;font-size:12px;font-weight:700;"></div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const DEFAULT_HOSTS = [
+    'lms.ecu.edu.eg',
+    'sis.ecu.edu.eg',
+    'forms.gle',
+    'docs.google.com',
+    'forms.office.com',
+    'forms.microsoft.com',
+    'forms.cloud.microsoft',
+    'gemini.google.com',
+    'aistudio.google.com'
+  ];
+
+  function getCustomConfig() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('ecu_qr_custom_cfg') || '{}');
+      return {
+        links: Array.isArray(raw.links) ? raw.links : [],
+        hosts: Array.isArray(raw.hosts) ? raw.hosts : []
+      };
+    } catch (e) {
+      return { links: [], hosts: [] };
+    }
+  }
+
+  function saveCustomConfig(cfg) {
+    try { localStorage.setItem('ecu_qr_custom_cfg', JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  function renderCustomConfig() {
+    const cfg = getCustomConfig();
+    const box = document.getElementById('customLinksBox');
+    if (!cfg.links.length) {
+      box.innerHTML = '';
+      box.style.display = 'none';
+    } else {
+      box.style.display = 'grid';
+      box.innerHTML = cfg.links.map(it =>
+        `<button type="button" class="btn btn-ghost custom-quick-btn" data-url="${String(it.url).replace(/"/g, '&quot;')}">${String(it.title || it.url)}</button>`
+      ).join('');
+      box.querySelectorAll('.custom-quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const u = btn.getAttribute('data-url');
+          if (u) openInsideApp(u);
+        });
+      });
+    }
+    const badgesBox = document.getElementById('badgesBox');
+    const allHosts = Array.from(new Set(DEFAULT_HOSTS.concat(cfg.hosts)));
+    badgesBox.innerHTML = allHosts.map(h => `<span class="badge">${h === 'docs.google.com' ? 'docs.google.com/forms' : h}</span>`).join('');
+  }
+
+
+  if (localStorage.getItem('ecu_qr_dark') === '1') {
+    document.documentElement.classList.add('dark-desk');
+  }
+  document.getElementById('btnTheme').addEventListener('click', () => {
+    const isDark = document.documentElement.classList.toggle('dark-desk');
+    try { localStorage.setItem('ecu_qr_dark', isDark ? '1' : '0'); } catch (e) {}
+  });
+
+  const video = document.getElementById('camVideo');
+  const canvas = document.getElementById('scanCanvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const wrap = document.getElementById('scannerWrap');
+  const btnCam = document.getElementById('btnStartCam');
+  const camBtnText = document.getElementById('camBtnText');
+  const statusEl = document.getElementById('scanStatus');
+  const histBox = document.getElementById('historyBox');
+  let stream = null;
+  let scanning = false;
+
+  function showStatus(msg, type, openUrl) {
+    statusEl.innerHTML = '';
+    const txt = document.createElement('div');
+    txt.textContent = msg;
+    statusEl.appendChild(txt);
+    if (openUrl) {
+      const a = document.createElement('a');
+      a.href = openUrl;
+      if (window.self !== window.top) { a.target = '_blank'; a.rel = 'noopener'; }
+      a.textContent = 'اضغط هنا لو الصفحة مفتحتش تلقائياً';
+      a.style.cssText = 'display:inline-block;margin-top:6px;color:var(--sd-sage);text-decoration:underline;font-weight:800;';
+      a.onclick = function(ev) {
+        if (window.EcuNative && typeof window.EcuNative.openUrl === 'function') {
+          ev.preventDefault();
+          window.EcuNative.openUrl(openUrl);
+        }
+      };
+      statusEl.appendChild(a);
+    }
+    statusEl.style.display = 'block';
+    if (type === 'ok') {
+      statusEl.style.background = 'var(--sd-sage-soft)';
+      statusEl.style.color = 'var(--sd-sage)';
+    } else if (type === 'warn') {
+      statusEl.style.background = 'var(--sd-amber-soft)';
+      statusEl.style.color = 'var(--sd-amber)';
+    } else {
+      statusEl.style.background = 'var(--sd-danger-soft)';
+      statusEl.style.color = 'var(--sd-danger)';
+    }
+  }
+
+  function isAllowedUrl(rawUrl) {
+    try {
+      const u = new URL(rawUrl.trim());
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+      const host = u.hostname.toLowerCase();
+      if (host === 'docs.google.com') {
+        return u.pathname.startsWith('/forms');
+      }
+      if (host.endsWith('.ecu.edu.eg')) return true;
+      const cfg = getCustomConfig();
+      const all = DEFAULT_HOSTS.concat(cfg.hosts.map(x => String(x).toLowerCase()));
+      return all.includes(host);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function openInsideApp(url) {
+    showStatus('جاري فتح الصفحة...', 'ok', url);
+    try {
+      if (window.self !== window.top) {
+        window.open(url, '_blank', 'noopener');
+        return;
+      }
+    } catch (e) {
+      window.open(url, '_blank', 'noopener');
+      return;
+    }
+    window.location.assign(url);
+  }
+
+  function saveHistory(url, allowed) {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem('ecu_qr_hist') || '[]'); } catch (e) {}
+    arr.unshift({ url, allowed, ts: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
+    arr = arr.slice(0, 15);
+    try { localStorage.setItem('ecu_qr_hist', JSON.stringify(arr)); } catch (e) {}
+    renderHistory();
+  }
+
+  function renderHistory() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem('ecu_qr_hist') || '[]'); } catch (e) {}
+    if (!arr.length) {
+      histBox.innerHTML = 'مفيش روابط لسه.';
+      return;
+    }
+    histBox.innerHTML = arr.map(it => `
+      <div class="hist-item">
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;flex:1;">${it.url}</div>
+        <span style="color:var(--sd-muted);">${it.ts}</span>
+        ${it.allowed ? `<button onclick="window.__openEcuUrl('${it.url.replace(/'/g, "\\'")}')" class="btn btn-sage" style="padding:4px 10px;font-size:11px;border-radius:8px;">فتح</button>` : '<span style="color:var(--sd-danger);font-weight:700;">محجوب</span>'}
+      </div>
+    `).join('');
+  }
+
+  function handleDecodedText(text) {
+    if (!text) return;
+    stopCam();
+    document.getElementById('manualUrl').value = text;
+    if (isAllowedUrl(text)) {
+      saveHistory(text, true);
+      openInsideApp(text);
+    } else {
+      saveHistory(text, false);
+      showStatus('الرابط ده مش تبع مواقع الجامعة المسموحة، فتم منعه: ' + text, 'err');
+    }
+  }
+
+  window.__openEcuUrl = handleDecodedText;
+  window.__ecuIsAllowedUrl = isAllowedUrl;
+
+  function stopCam() {
+    scanning = false;
+    wrap.classList.remove('scanning');
+    camBtnText.textContent = 'افتح الكاميرا';
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    video.srcObject = null;
+  }
+
+  function decodeFrameWithJsQR(src, w, h) {
+    if (typeof window.jsQR !== 'function' || !w || !h) return null;
+    const maxSide = 1024;
+    const scale = Math.min(1, maxSide / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * scale));
+    const ch = Math.max(1, Math.round(h * scale));
+    canvas.width = cw;
+    canvas.height = ch;
+    ctx.drawImage(src, 0, 0, cw, ch);
+    const imgData = ctx.getImageData(0, 0, cw, ch);
+    const code = window.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+    return code && code.data ? code.data : null;
+  }
+
+  function loadImageFromFile(file) {
+    return new Promise((resolve, reject) => {
+      if (typeof createImageBitmap === 'function') {
+        createImageBitmap(file).then(resolve).catch(() => {
+          const img = new Image();
+          const u = URL.createObjectURL(file);
+          img.onload = () => { URL.revokeObjectURL(u); resolve(img); };
+          img.onerror = (e) => { URL.revokeObjectURL(u); reject(e); };
+          img.src = u;
+        });
+      } else {
+        const img = new Image();
+        const u = URL.createObjectURL(file);
+        img.onload = () => { URL.revokeObjectURL(u); resolve(img); };
+        img.onerror = (e) => { URL.revokeObjectURL(u); reject(e); };
+        img.src = u;
+      }
+    });
+  }
+
+  async function processImageFile(file) {
+    if (!file) return;
+    showStatus('جاري فحص صورة الـ QR...', 'warn');
+    try {
+      const img = await loadImageFromFile(file);
+      const w = img.width || img.naturalWidth;
+      const h = img.height || img.naturalHeight;
+      let decoded = decodeFrameWithJsQR(img, w, h);
+      if (!decoded && ('BarcodeDetector' in window)) {
+        try {
+          const detector = new BarcodeDetector({ formats: ['qr_code'] });
+          const codes = await detector.detect(img);
+          if (codes && codes.length > 0 && codes[0].rawValue) decoded = codes[0].rawValue;
+        } catch (e) {}
+      }
+      if (decoded) {
+        handleDecodedText(decoded);
+      } else {
+        showStatus('ملقتش QR Code واضح في الصورة، جرب صورة أوضح أو أقرب.', 'err');
+      }
+    } catch (err) {
+      showStatus('خطأ في قراءة الصورة: ' + (err && err.message ? err.message : err), 'err');
+    }
+  }
+
+  async function startCam() {
+    if (scanning) {
+      stopCam();
+      showStatus('تم إيقاف الكاميرا.', 'warn');
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showStatus('الكاميرا المباشرة غير مدعومة — استخدم "صور الـ QR" أو "رفع صورة QR من الملفات".', 'warn');
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      scanning = true;
+      wrap.classList.add('scanning');
+      camBtnText.textContent = 'إيقاف الكاميرا';
+      showStatus('وجّه الكاميرا على الـ QR Code...', 'warn');
+
+      const nativeDetector = ('BarcodeDetector' in window) ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+      const tick = async () => {
+        if (!scanning) return;
+        try {
+          if (video.readyState >= 2) {
+            if (typeof window.jsQR === 'function') {
+              const txt = decodeFrameWithJsQR(video, video.videoWidth, video.videoHeight);
+              if (txt) { handleDecodedText(txt); return; }
+            }
+            if (nativeDetector) {
+              const codes = await nativeDetector.detect(video);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                handleDecodedText(codes[0].rawValue);
+                return;
+              }
+            }
+          }
+        } catch (e) {}
+        if (scanning) setTimeout(() => requestAnimationFrame(tick), 120);
+      };
+      requestAnimationFrame(tick);
+    } catch (err) {
+      showStatus('اسمح بإذن الكاميرا للتطبيق أو استخدم "صور الـ QR" / "رفع من الملفات".', 'warn');
+    }
+  }
+
+  btnCam.addEventListener('click', startCam);
+
+  document.getElementById('cameraCaptureInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    await processImageFile(f);
+    e.target.value = '';
+  });
+
+  document.getElementById('uploadFileInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    await processImageFile(f);
+    e.target.value = '';
+  });
+
+  document.getElementById('btnOpenGemini').addEventListener('click', () => {
+    openInsideApp('https://gemini.google.com/');
+  });
+
+  document.querySelectorAll('.quick-url-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const u = btn.getAttribute('data-url');
+      if (!u) return;
+      if (u.includes('lms.ecu.edu.eg') && window.EcuLmsNative) {
+        if (window.EcuLmsNative.openLmsUrl) window.EcuLmsNative.openLmsUrl(u);
+        else window.EcuLmsNative.openLms();
+        return;
+      }
+      openInsideApp(u);
+    });
+  });
+
+  document.getElementById('btnOpenManual').addEventListener('click', () => {
+    const val = (document.getElementById('manualUrl').value || '').trim();
+    if (val) handleDecodedText(val);
+  });
+
+  document.getElementById('btnClearHist').addEventListener('click', () => {
+    localStorage.removeItem('ecu_qr_hist');
+    renderHistory();
+  });
+
+  // Gemini JSON Modal handlers
+  const jsonModal = document.getElementById('jsonModal');
+  const jsonBox = document.getElementById('jsonImportBox');
+  const jsonStatus = document.getElementById('jsonStatus');
+
+  document.getElementById('btnOpenJsonModal').addEventListener('click', () => {
+    jsonBox.value = JSON.stringify(getCustomConfig(), null, 2);
+    jsonStatus.textContent = '';
+    jsonModal.classList.add('open');
+  });
+  document.getElementById('btnCloseJsonModal').addEventListener('click', () => {
+    jsonModal.classList.remove('open');
+  });
+  document.getElementById('btnClearJsonBox').addEventListener('click', () => {
+    jsonBox.value = '';
+    jsonStatus.textContent = '';
+  });
+  document.getElementById('jsonFileInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    jsonBox.value = await f.text();
+    e.target.value = '';
+  });
+  document.getElementById('btnApplyJson').addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse((jsonBox.value || '').trim());
+      const cur = getCustomConfig();
+      const newLinks = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.links) ? parsed.links : []);
+      const newHosts = Array.isArray(parsed.hosts) ? parsed.hosts : [];
+      newLinks.forEach(item => {
+        if (item && item.url) {
+          const idx = cur.links.findIndex(x => x.url === item.url);
+          if (idx >= 0) cur.links[idx] = item;
+          else cur.links.push({ title: item.title || item.url, url: item.url });
+        }
+      });
+      newHosts.forEach(h => {
+        if (h && !cur.hosts.includes(h)) cur.hosts.push(h);
+      });
+      saveCustomConfig(cur);
+      renderCustomConfig();
+      jsonStatus.style.color = 'var(--sd-sage)';
+      jsonStatus.textContent = '✅ تم الحفظ والتطبيق بنجاح!';
+    } catch (err) {
+      jsonStatus.style.color = 'var(--sd-danger)';
+      jsonStatus.textContent = '❌ خطأ في صيغة JSON: ' + err.message;
+    }
+  });
+  document.getElementById('btnResetJson').addEventListener('click', () => {
+    saveCustomConfig({ links: [], hosts: [] });
+    renderCustomConfig();
+    jsonBox.value = '{"links":[],"hosts":[]}';
+    jsonStatus.style.color = 'var(--sd-amber)';
+    jsonStatus.textContent = 'تم مسح الإضافات المخصصة.';
+  });
+
+  renderCustomConfig();
+  renderHistory();
+})();
+</script>
+</body>
+</html>
